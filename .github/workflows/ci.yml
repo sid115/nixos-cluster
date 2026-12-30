@@ -1,0 +1,41 @@
+name: ci
+
+on:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  flake:
+    runs-on: ubuntu-latest
+    env:
+      NIX_CONFIG: |
+        extra-substituters = http://cpx02-0:5000?trusted=1 http://cpx02-1:5000?trusted=1
+    steps:
+      - uses: actions/checkout@v7
+      - uses: DeterminateSystems/nix-installer-action@v23
+      - uses: DeterminateSystems/magic-nix-cache-action@v15
+      - uses: tailscale/github-action@v4
+        with:
+          authkey: ${{ secrets.TS_AUTHKEY }}
+      - run: nix fmt -- --check
+      - run: nix flake check --keep-going --all-systems
+
+  build:
+    runs-on: ubuntu-latest
+    env:
+      NIX_CONFIG: |
+        extra-substituters = http://cpx02-0:5000?trusted=1 http://cpx02-1:5000?trusted=1
+    strategy:
+      fail-fast: false
+      matrix:
+        host: [cpx02-0, cpx02-1]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: DeterminateSystems/nix-installer-action@v23
+      - uses: DeterminateSystems/magic-nix-cache-action@v15
+      - uses: tailscale/github-action@v4
+        with:
+          authkey: ${{ secrets.TS_AUTHKEY }}
+      - run: nix build .#nixosConfigurations.${{ matrix.host }}.config.system.build.toplevel --no-link
